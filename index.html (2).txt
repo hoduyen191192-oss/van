@@ -1,0 +1,646 @@
+<!doctype html>
+<html lang="vi" class="h-full">
+ <head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Trò Chơi Ghép Thơ Lục Bát</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="/_sdk/element_sdk.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;600;700&amp;family=Quicksand:wght@400;500;600&amp;display=swap" rel="stylesheet">
+  <style>
+    body {
+      box-sizing: border-box;
+    }
+    
+    .poem-card {
+      cursor: pointer;
+      transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1);
+      transform-style: preserve-3d;
+      position: relative;
+    }
+    
+    .poem-card:hover {
+      transform: translateY(-8px) scale(1.02);
+      box-shadow: 0 20px 40px rgba(139, 90, 43, 0.3);
+    }
+    
+    .poem-card.selected {
+      transform: scale(0.95);
+      opacity: 0.5;
+      pointer-events: none;
+    }
+    
+    .poem-card.completed {
+      background: linear-gradient(145deg, #d4f4dd 0%, #c3e6cb 100%);
+      border-color: #22c55e;
+    }
+    
+    .poem-card.completed::after {
+      content: '✓';
+      position: absolute;
+      top: 10px;
+      right: 10px;
+      background: #22c55e;
+      color: white;
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      font-weight: bold;
+      box-shadow: 0 4px 8px rgba(34, 197, 94, 0.3);
+    }
+    
+    @keyframes fadeInUp {
+      from {
+        opacity: 0;
+        transform: translateY(20px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+    
+    @keyframes float {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-10px); }
+    }
+    
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.6; }
+    }
+    
+    .animate-fade-in {
+      animation: fadeInUp 0.5s ease forwards;
+    }
+    
+    .floating {
+      animation: float 3s ease-in-out infinite;
+    }
+    
+    .pulsing {
+      animation: pulse 2s ease-in-out infinite;
+    }
+    
+    .bamboo-pattern {
+      background-image: 
+        radial-gradient(circle at 20% 80%, rgba(139, 90, 43, 0.1) 0%, transparent 50%),
+        radial-gradient(circle at 80% 20%, rgba(34, 139, 34, 0.1) 0%, transparent 50%),
+        linear-gradient(135deg, #fef7e0 0%, #fff8e7 50%, #fef3d0 100%);
+    }
+    
+    .theme-badge {
+      position: absolute;
+      top: -12px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 4px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+      z-index: 10;
+    }
+    
+    .theme-homeland {
+      background: linear-gradient(135deg, #10b981, #059669);
+      color: white;
+    }
+    
+    .theme-love {
+      background: linear-gradient(135deg, #ef4444, #dc2626);
+      color: white;
+    }
+    
+    .theme-friendship {
+      background: linear-gradient(135deg, #3b82f6, #2563eb);
+      color: white;
+    }
+    
+    @keyframes confetti {
+      0% { transform: translateY(0) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(100px) rotate(720deg); opacity: 0; }
+    }
+    
+    .confetti {
+      position: absolute;
+      width: 10px;
+      height: 10px;
+      animation: confetti 1s ease-out forwards;
+    }
+    
+    .progress-bar {
+      height: 8px;
+      background: rgba(255,255,255,0.3);
+      border-radius: 10px;
+      overflow: hidden;
+      position: relative;
+    }
+    
+    .progress-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #22c55e, #16a34a);
+      border-radius: 10px;
+      transition: width 0.5s ease;
+      box-shadow: 0 2px 8px rgba(34, 197, 94, 0.4);
+    }
+  </style>
+  <style>@view-transition { navigation: auto; }</style>
+  <script src="/_sdk/data_sdk.js" type="text/javascript"></script>
+ </head>
+ <body class="h-full bamboo-pattern overflow-auto">
+  <div id="app" class="h-full w-full p-4 md:p-6"><!-- Header -->
+   <div class="text-center mb-6">
+    <div class="inline-block relative">
+     <h1 id="game-title" class="text-2xl md:text-4xl font-bold text-amber-900 mb-2" style="font-family: 'Playfair Display', serif;">🎋 Ghép Thơ Lục Bát 🎋</h1>
+     <p id="instruction-text" class="text-amber-700 text-sm md:text-base mb-3" style="font-family: 'Quicksand', sans-serif;">Kéo các câu thơ vào đúng vị trí để hoàn thành bài thơ</p><!-- Progress Bar -->
+     <div class="max-w-md mx-auto mb-2">
+      <div class="progress-bar">
+       <div id="progress-fill" class="progress-fill" style="width: 0%"></div>
+      </div>
+      <div class="text-amber-700 text-sm mt-1" style="font-family: 'Quicksand', sans-serif;"><span id="progress-text">Bài 1/9</span>
+      </div>
+     </div>
+    </div><!-- Score & Stats -->
+    <div class="flex justify-center items-center gap-4 mt-4 flex-wrap">
+     <div class="bg-white/80 backdrop-blur px-4 py-2 rounded-full shadow-md border border-amber-200"><span class="text-amber-800 font-semibold" style="font-family: 'Quicksand', sans-serif;"> 🏆 Điểm: <span id="score">0</span> </span>
+     </div>
+     <div class="bg-white/80 backdrop-blur px-4 py-2 rounded-full shadow-md border border-green-200"><span class="text-green-700 font-semibold" style="font-family: 'Quicksand', sans-serif;"> 🏡 Quê hương: <span id="homeland-count">0</span> </span>
+     </div>
+     <div class="bg-white/80 backdrop-blur px-4 py-2 rounded-full shadow-md border border-red-200"><span class="text-red-700 font-semibold" style="font-family: 'Quicksand', sans-serif;"> ❤️ Tình yêu: <span id="love-count">0</span> </span>
+     </div>
+     <div class="bg-white/80 backdrop-blur px-4 py-2 rounded-full shadow-md border border-blue-200"><span class="text-blue-700 font-semibold" style="font-family: 'Quicksand', sans-serif;"> 🤝 Tình bạn: <span id="friendship-count">0</span> </span>
+     </div>
+    </div>
+   </div><!-- Main Game Area -->
+   <div class="max-w-6xl mx-auto"><!-- Poem Display Area -->
+    <div class="poem-card bg-gradient-to-br from-amber-50 to-yellow-50 border-2 border-amber-300 rounded-2xl p-6 shadow-xl mb-6 relative">
+     <div id="theme-badge" class="theme-badge theme-homeland">
+      🏡 Quê hương
+     </div>
+     <div class="flex items-center justify-center mb-4 mt-2">
+      <h2 class="text-xl font-bold text-amber-900" style="font-family: 'Playfair Display', serif;">📖 Bài thơ hiện tại</h2>
+     </div>
+     <div id="poem-container" class="space-y-3 max-w-2xl mx-auto"><!-- Drop zones will be generated here -->
+     </div>
+    </div><!-- Lines Grid -->
+    <div class="bg-white/60 backdrop-blur rounded-2xl p-6 shadow-xl border-2 border-dashed border-amber-300">
+     <h2 class="text-xl font-bold text-amber-900 mb-5 text-center" style="font-family: 'Playfair Display', serif;">✨ Chọn các câu thơ (Bấm vào câu để ghép)</h2>
+     <div id="lines-container" class="grid grid-cols-1 md:grid-cols-3 gap-4"><!-- Clickable lines will be generated here -->
+     </div>
+    </div><!-- Action Buttons -->
+    <div class="flex justify-center gap-4 mt-6 flex-wrap"><button id="check-btn" class="px-6 py-3 bg-gradient-to-r from-green-500 to-green-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300" style="font-family: 'Quicksand', sans-serif;"> ✅ Kiểm tra </button> <button id="hint-btn" class="px-6 py-3 bg-gradient-to-r from-blue-500 to-blue-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300" style="font-family: 'Quicksand', sans-serif;"> 💡 Gợi ý </button> <button id="next-btn" class="px-6 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300 hidden" style="font-family: 'Quicksand', sans-serif;"> ➡️ Bài tiếp theo </button> <button id="reset-btn" class="px-6 py-3 bg-gradient-to-r from-gray-400 to-gray-500 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300" style="font-family: 'Quicksand', sans-serif;"> 🔄 Làm lại </button>
+    </div>
+   </div><!-- Completion Modal -->
+   <div id="completion-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 hidden">
+    <div class="bg-white rounded-3xl p-8 max-w-md mx-4 text-center shadow-2xl animate-fade-in">
+     <div class="text-6xl mb-4 floating">
+      🎉
+     </div>
+     <h3 class="text-2xl font-bold text-amber-900 mb-2" style="font-family: 'Playfair Display', serif;">Xuất sắc!</h3>
+     <p class="text-amber-700 mb-4" style="font-family: 'Quicksand', sans-serif;">Bạn đã hoàn thành tất cả 9 bài thơ!</p>
+     <p class="text-3xl font-bold text-green-600 mb-6">Tổng điểm: <span id="final-score">0</span></p><button id="play-again-btn" class="px-8 py-3 bg-gradient-to-r from-amber-500 to-amber-600 text-white rounded-xl font-semibold shadow-lg hover:shadow-xl transform hover:-translate-y-1 transition-all duration-300" style="font-family: 'Quicksand', sans-serif;"> 🔄 Chơi lại </button>
+    </div>
+   </div><!-- Toast Message -->
+   <div id="toast" class="fixed bottom-4 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-xl shadow-lg transition-all duration-300 opacity-0 translate-y-4 pointer-events-none z-50" style="font-family: 'Quicksand', sans-serif;">
+   </div>
+  </div>
+  <script>
+    // All available poems - 9 poems with 4 lines each
+    const allPoems = [
+      {
+        id: 1,
+        theme: "Quê hương",
+        lines: [
+          "Quê hương là chùm khế ngọt",
+          "Cho con trèo hái mỗi ngày",
+          "Quê hương là đường đi học",
+          "Con về rợp bướm vàng bay"
+        ]
+      },
+      {
+        id: 2,
+        theme: "Quê hương",
+        lines: [
+          "Việt Nam đất nước ta ơi",
+          "Mênh mông biển lúa đâu trời đẹp hơn",
+          "Cánh cò bay lả bay la",
+          "Từ xa bay lại cùng ta vào mùa"
+        ]
+      },
+      {
+        id: 3,
+        theme: "Quê hương",
+        lines: [
+          "Làng tôi có lũy tre xanh",
+          "Có sông Tô Lịch uốn quanh xóm làng",
+          "Bên bờ vải thiều chín đỏ",
+          "Đàn trâu thong thả trên đường về chuồng"
+        ]
+      },
+      {
+        id: 4,
+        theme: "Tình yêu",
+        lines: [
+          "Yêu nhau cởi áo cho nhau",
+          "Về nhà dối mẹ qua cầu gió bay",
+          "Yêu nhau chẳng qu   n xa xôi",
+          "Gần nhau gặp mặt bồi hồi nhớ thương"
+        ]
+      },
+      {
+        id: 5,
+        theme: "Tình yêu",
+        lines: [
+          "Trầu vàng nhớ lấy cau xanh",
+          "Dẫu xa nhau đi mình cũng nhớ anh",
+          "Nhớ ai như nhớ thuốc lào",
+          "Đã chôn điếu xuống lại đào điếu lên"
+        ]
+      },
+      {
+        id: 6,
+        theme: "Tình yêu",
+        lines: [
+          "Đôi ta như thể con tằm",
+          "Cùng ăn một lá cùng nằm một nong",
+          "Thương nhau mấy núi cũng trèo",
+          "Mấy sông cũng lội mấy đèo cũng qua"
+        ]
+      },
+      {
+        id: 7,
+        theme: "Tình bạn",
+        lines: [
+          "Bạn bè là nghĩa tương tri",
+          "Sớm khuya có bạn chẳng gì vui hơn",
+          "Bạn hiền như ngọc như châu",
+          "Khuyên ta điều phải dạy nhau l    đời"
+        ]
+      },
+      {
+        id: 8,
+        theme: "Tình bạn",
+        lines: [
+          "Anh em như thể tay chân",
+          "Rách lành đùm bọc dở hay đỡ đần",
+          "Có bạn có bè mới nên",
+          "Một cây làm chẳng nên hơn ngàn người"
+        ]
+      },
+      {
+        id: 9,
+        theme: "Tình bạn",
+        lines: [
+          "Gần mực thì đen gần đèn thì sáng",
+          "Học thầy không tày học bạn mọi ngày",
+          "Bạn vàng khó kiếm dễ tìm",
+          "Được người tri kỷ ấy niềm vui ta"
+        ]
+      }
+    ];
+
+    // Game state
+    let currentPoemIndex = 0;
+    let score = 0;
+    let shuffledPoems = [];
+    let hintsUsed = 0;
+    let nextEmptySlot = 0; // Track which slot to fill next
+
+    // Shuffle array function
+    function shuffleArray(array) {
+      const shuffled = [...array];
+      for (let i = shuffled.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+      }
+      return shuffled;
+    }
+
+    // Initialize game
+    function initGame() {
+      shuffledPoems = shuffleArray([...allPoems]);
+      currentPoemIndex = 0;
+      score = 0;
+      hintsUsed = 0;
+      updateScore();
+      loadPoem();
+    }
+
+    // Load current poem
+    function loadPoem() {
+      const poem = shuffledPoems[currentPoemIndex];
+      const poemContainer = document.getElementById('poem-container');
+      const linesContainer = document.getElementById('lines-container');
+      
+      nextEmptySlot = 0; // Reset to first slot
+      
+      // Update theme badge and progress
+      const themeBadge = document.getElementById('theme-badge');
+      themeBadge.textContent = (poem.theme === "Quê hương" ? "🏡" : poem.theme === "Tình yêu" ? "❤️" : "🤝") + " " + poem.theme;
+      themeBadge.className = 'theme-badge ' + (poem.theme === "Quê hương" ? "theme-homeland" : poem.theme === "Tình yêu" ? "theme-love" : "theme-friendship");
+      
+      const progress = ((currentPoemIndex + 1) / shuffledPoems.length) * 100;
+      document.getElementById('progress-fill').style.width = progress + '%';
+      document.getElementById('progress-text').textContent = `Bài ${currentPoemIndex + 1}/${shuffledPoems.length}`;
+      
+      // Clear containers
+      poemContainer.innerHTML = '';
+      linesContainer.innerHTML = '';
+      
+      // Create numbered slots (1-4)
+      poem.lines.forEach((line, index) => {
+        const slot = document.createElement('div');
+        slot.className = 'poem-slot bg-amber-50/50 border-2 border-dashed border-amber-300 rounded-xl p-4 flex items-center justify-center text-amber-400 text-center min-h-16 animate-fade-in';
+        slot.style.animationDelay = `${index * 0.1}s`;
+        slot.style.fontFamily = "'Quicksand', sans-serif";
+        slot.dataset.index = index;
+        slot.dataset.correctLine = line;
+        slot.innerHTML = `<span class="text-lg font-bold">${index + 1}</span>`;
+        
+        poemContainer.appendChild(slot);
+      });
+      
+      // Create clickable lines (shuffled, displayed in 3 columns)
+      const shuffledLines = shuffleArray([...poem.lines]);
+      shuffledLines.forEach((line, index) => {
+        const lineCard = document.createElement('button');
+        lineCard.className = 'line-card bg-gradient-to-r from-amber-100 to-amber-50 border-2 border-amber-300 rounded-xl p-4 text-amber-900 font-medium text-center shadow-md hover:shadow-xl hover:scale-105 transition-all duration-300 animate-fade-in';
+        lineCard.style.fontFamily = "'Quicksand', sans-serif";
+        lineCard.style.animationDelay = `${index * 0.1}s`;
+        lineCard.dataset.line = line;
+        lineCard.textContent = line;
+        
+        // Click event - add to next empty slot
+        lineCard.addEventListener('click', () => {
+          if (nextEmptySlot >= poem.lines.length) {
+            showToast('❌ Đã hết chỗ trống! Bấm "Làm lại" để ghép lại', 'error');
+            return;
+          }
+          
+          const slots = document.querySelectorAll('.poem-slot');
+          const targetSlot = slots[nextEmptySlot];
+          
+          // Fill the slot
+          targetSlot.innerHTML = `<span class="text-amber-900 font-medium">${line}</span>`;
+          targetSlot.dataset.currentLine = line;
+          targetSlot.classList.remove('border-dashed');
+          targetSlot.classList.add('border-solid', 'bg-amber-100/50');
+          
+          // Disable and mark the line card as used
+          lineCard.disabled = true;
+          lineCard.classList.add('opacity-50', 'cursor-not-allowed', 'scale-95');
+          lineCard.classList.remove('hover:shadow-xl', 'hover:scale-105');
+          
+          // Move to next slot
+          nextEmptySlot++;
+          
+          // Small celebration effect
+          createSmallConfetti(targetSlot);
+        });
+        
+        linesContainer.appendChild(lineCard);
+      });
+      
+      // Hide next button, show check button
+      document.getElementById('next-btn').classList.add('hidden');
+      document.getElementById('check-btn').classList.remove('hidden');
+    }
+
+    // Create small confetti effect for line placement
+    function createSmallConfetti(element) {
+      const colors = ['#f59e0b', '#22c55e', '#3b82f6'];
+      const rect = element.getBoundingClientRect();
+      const centerX = rect.left + rect.width / 2;
+      const centerY = rect.top + rect.height / 2;
+      
+      for (let i = 0; i < 8; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = centerX + 'px';
+        confetti.style.top = centerY + 'px';
+        confetti.style.borderRadius = '50%';
+        confetti.style.width = '6px';
+        confetti.style.height = '6px';
+        
+        document.body.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 1000);
+      }
+    }
+
+    // Check answers
+    function checkAnswers() {
+      const slots = document.querySelectorAll('.poem-slot');
+      let allCorrect = true;
+      let correctCount = 0;
+      
+      // Check if all slots are filled
+      let filledCount = 0;
+      slots.forEach(slot => {
+        if (slot.dataset.currentLine) filledCount++;
+      });
+      
+      if (filledCount < slots.length) {
+        showToast(`⚠️ Vui lòng chọn đủ ${slots.length} câu thơ!`, 'error');
+        return;
+      }
+      
+      slots.forEach(slot => {
+        const currentLine = slot.dataset.currentLine;
+        const correctLine = slot.dataset.correctLine;
+        
+        if (currentLine === correctLine) {
+          slot.classList.add('correct');
+          slot.classList.remove('incorrect');
+          slot.style.borderColor = '#22c55e';
+          slot.style.backgroundColor = 'rgba(34, 197, 94, 0.1)';
+          correctCount++;
+        } else {
+          slot.classList.add('incorrect');
+          slot.classList.remove('correct');
+          slot.style.borderColor = '#ef4444';
+          slot.style.backgroundColor = 'rgba(239, 68, 68, 0.1)';
+          allCorrect = false;
+        }
+        
+        setTimeout(() => {
+          slot.classList.remove('correct', 'incorrect');
+        }, 600);
+      });
+      
+      if (allCorrect) {
+        const poemScore = Math.max(100 - (hintsUsed * 20), 20);
+        score += poemScore;
+        updateScore();
+        showToast(`🎉 Chính xác! +${poemScore} điểm`, 'success');
+        createConfetti();
+        
+        // Show next button or completion modal
+        if (currentPoemIndex < shuffledPoems.length - 1) {
+          document.getElementById('next-btn').classList.remove('hidden');
+          document.getElementById('check-btn').classList.add('hidden');
+        } else {
+          setTimeout(() => {
+            showCompletionModal();
+          }, 1000);
+        }
+        hintsUsed = 0;
+      } else {
+        showToast(`❌ Còn ${4 - correctCount} câu chưa đúng!`, 'error');
+      }
+    }
+
+    // Show hint
+    function showHint() {
+      const slots = document.querySelectorAll('.poem-slot');
+      let hintGiven = false;
+      
+      for (const slot of slots) {
+        if (!slot.dataset.currentLine || slot.dataset.currentLine !== slot.dataset.correctLine) {
+          if (!hintGiven) {
+            const correctLine = slot.dataset.correctLine;
+            const hint = correctLine.substring(0, Math.min(15, correctLine.length)) + '...';
+            showToast(`💡 Gợi ý câu ${parseInt(slot.dataset.index) + 1}: "${hint}"`, 'info');
+            hintsUsed++;
+            hintGiven = true;
+            break;
+          }
+        }
+      }
+      
+      if (!hintGiven) {
+        showToast('✨ Tất cả các câu đã đúng vị trí!', 'success');
+      }
+    }
+
+    // Next poem
+    function nextPoem() {
+      currentPoemIndex++;
+      hintsUsed = 0;
+      loadPoem();
+    }
+
+    // Reset current poem
+    function resetPoem() {
+      hintsUsed = 0;
+      loadPoem();
+      showToast('🔄 Đã làm mới bài thơ!', 'info');
+    }
+
+    // Update score display
+    function updateScore() {
+      document.getElementById('score').textContent = score;
+      document.getElementById('homeland-count').textContent = shuffledPoems.slice(0, currentPoemIndex + 1).filter(p => p.theme === "Quê hương").length;
+      document.getElementById('love-count').textContent = shuffledPoems.slice(0, currentPoemIndex + 1).filter(p => p.theme === "Tình yêu").length;
+      document.getElementById('friendship-count').textContent = shuffledPoems.slice(0, currentPoemIndex + 1).filter(p => p.theme === "Tình bạn").length;
+    }
+
+    // Show toast message
+    function showToast(message, type) {
+      const toast = document.getElementById('toast');
+      toast.textContent = message;
+      toast.className = 'fixed bottom-4 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-xl shadow-lg transition-all duration-300 z-50';
+      
+      if (type === 'success') {
+        toast.classList.add('bg-green-500', 'text-white');
+      } else if (type === 'error') {
+        toast.classList.add('bg-red-500', 'text-white');
+      } else {
+        toast.classList.add('bg-blue-500', 'text-white');
+      }
+      
+      toast.classList.remove('opacity-0', 'translate-y-4', 'pointer-events-none');
+      
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-4', 'pointer-events-none');
+      }, 3000);
+    }
+
+    // Create confetti effect
+    function createConfetti() {
+      const colors = ['#f59e0b', '#22c55e', '#3b82f6', '#ef4444', '#8b5cf6'];
+      const app = document.getElementById('app');
+      
+      for (let i = 0; i < 20; i++) {
+        const confetti = document.createElement('div');
+        confetti.className = 'confetti';
+        confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+        confetti.style.left = Math.random() * 100 + '%';
+        confetti.style.top = '20%';
+        confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+        confetti.style.animationDelay = Math.random() * 0.5 + 's';
+        app.appendChild(confetti);
+        
+        setTimeout(() => confetti.remove(), 1500);
+      }
+    }
+
+    // Show completion modal
+    function showCompletionModal() {
+      document.getElementById('final-score').textContent = score;
+      document.getElementById('completion-modal').classList.remove('hidden');
+    }
+
+    // Play again
+    function playAgain() {
+      document.getElementById('completion-modal').classList.add('hidden');
+      initGame();
+    }
+
+    // Apply config to UI
+    function applyConfig(cfg) {
+      const titleEl = document.getElementById('game-title');
+      const instructionEl = document.getElementById('instruction-text');
+      
+      if (titleEl) titleEl.textContent = cfg.game_title || defaultConfig.game_title;
+      if (instructionEl) instructionEl.textContent = cfg.instruction_text || defaultConfig.instruction_text;
+    }
+
+    // Default config
+    const defaultConfig = {
+      game_title: "🎋 Ghép Thơ Lục Bát 🎋",
+      instruction_text: "Bấm vào các câu thơ theo thứ tự từ 1 đến 4 để ghép thành bài thơ hoàn chỉnh"
+    };
+
+    let config = { ...defaultConfig };
+
+    // Element SDK initialization
+    if (window.elementSdk) {
+      window.elementSdk.init({
+        defaultConfig,
+        onConfigChange: async (cfg) => {
+          config = { ...defaultConfig, ...cfg };
+          applyConfig(config);
+        },
+        mapToCapabilities: (cfg) => ({
+          recolorables: [],
+          borderables: [],
+          fontEditable: undefined,
+          fontSizeable: undefined
+        }),
+        mapToEditPanelValues: (cfg) => new Map([
+          ["game_title", cfg.game_title || defaultConfig.game_title],
+          ["instruction_text", cfg.instruction_text || defaultConfig.instruction_text]
+        ])
+      });
+    }
+
+    // Event listeners
+    document.getElementById('check-btn').addEventListener('click', checkAnswers);
+    document.getElementById('hint-btn').addEventListener('click', showHint);
+    document.getElementById('next-btn').addEventListener('click', nextPoem);
+    document.getElementById('reset-btn').addEventListener('click', resetPoem);
+    document.getElementById('play-again-btn').addEventListener('click', playAgain);
+
+    // Initialize game on load
+    initGame();
+    applyConfig(config);
+  </script>
+ <script>(function(){function c(){var b=a.contentDocument||a.contentWindow.document;if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'9c1baaf3567dcdea',t:'MTc2OTA0OTQyOS4wMDAwMDA='};var a=document.createElement('script');a.nonce='';a.src='/cdn-cgi/challenge-platform/scripts/jsd/main.js';document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body>
+</html>
